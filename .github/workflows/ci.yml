@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify no engine, no automation, no page inspection
+      - name: Verify fair-play source rules
         run: bash scripts/verify-fairplay.sh
 
   shellcheck:
@@ -72,3 +72,10 @@ jobs:
           if [ "$found" -eq 0 ]; then
             echo "no policy files yet — skipping"
           fi
+
+  household:
+    name: Household profile and PIN tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests/unit -p test_household.py

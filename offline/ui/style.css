@@ -38,6 +38,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -91,6 +92,7 @@ body[data-screen="game"]  #game  { display: flex; }
   font-size: 26px;
   letter-spacing: -0.01em;
 }
+.mode-label { color: var(--ink-dim); font-size: 14px; font-weight: 600; }
 
 .field { display: flex; flex-direction: column; }
 
@@ -111,15 +113,15 @@ body[data-screen="game"]  #game  { display: flex; }
 }
 
 body[data-layout="landscape"] #game { flex-direction: row; }
-body[data-layout="portrait"]  #game { flex-direction: column; }
+body[data-layout="portrait"] #game {
+  --board-size: min(calc(100vh - var(--pad) * 2), calc(100vw - 300px));
+  flex-direction: column;
+}
 
 /* Landscape: height-bound. Portrait: width-bound. Both land on the same number,
    because the panel's short edge is 600px either way. */
 body[data-layout="landscape"] #board {
   --board-size: min(calc(100vh - var(--pad) * 2), calc(100vw - 352px));
-}
-body[data-layout="portrait"] #board {
-  --board-size: min(calc(100vh - var(--pad) * 2), calc(100vw - 300px));
 }
 
 #board {
@@ -246,6 +248,39 @@ body[data-turn="b"] #turn-dot { background: var(--piece-black); }
 #status { font-size: 17px; font-weight: 650; }
 #substatus { color: var(--ink-dim); font-size: 14px; margin-left: auto; }
 #substatus.alert { color: var(--check); font-weight: 650; }
+
+#clocks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.player-clock {
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.player-clock [role="timer"] {
+  display: block;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--ink);
+}
+#game > .player-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  width: var(--board-size);
+}
+.player-clock.running { border-color: var(--accent); }
+.player-clock.running span:first-child { color: var(--accent); }
+.player-clock.low [role="timer"] { color: var(--danger); }
 
 #moves-wrap {
   flex: 1 1 auto;

@@ -13,8 +13,8 @@
 
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$REPO_ROOT"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cd "$REPO_ROOT" || exit 1
 
 FAILURES=0
 CHECKS=0
@@ -117,7 +117,7 @@ scan "no TLS interception tooling" "$INTERCEPT"
 
 # Screenshotting the session browser would capture page content indirectly.
 CAPTURE='\b(grim|wayshot|scrot|import -window|screencapture|CaptureScreenshot)\b'
-scan "no screen-capture of the session browser" "$CAPTURE" 'supervisor/' 'packaging/'
+scan "no screen-capture of the session browser" "$CAPTURE" 'launcher/' 'supervisor/' 'packaging/'
 
 echo
 

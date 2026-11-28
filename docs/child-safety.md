@@ -1,5 +1,10 @@
 # Child safety
 
+This is the earlier ChessKid rollout proposal. The installed family prototype
+uses existing Chess.com accounts with separate browser profiles and PIN-gated
+picker settings. [The kiosk guide](kiosk.md#parent-controls) describes the
+installed controls and their limits. ChessKid setup remains deferred.
+
 Every intended user of ChessBob is a child under 13, sharing one device with siblings.
 That fact drives more of this design than any hardware constraint does.
 

@@ -1,12 +1,12 @@
 # ChessBob
 
-A dedicated touchscreen chess appliance: a Raspberry Pi 5 and a 7" touchscreen that
-boots straight into a chess board. No desktop, no browser chrome, no keyboard, no
-computer. It plays online through the chess site's own web app, and offline against
-a local opponent when there is no network.
+A dedicated touchscreen chess appliance built on a Raspberry Pi 5 and a 7" display.
+The picker opens Chess.com fullscreen for the selected player. Its **Play Offline**
+button opens a local board for two players or a game against the computer.
 
-**Status: stage 1, pre-bring-up.** The offline engine works and is tested; everything
-else is waiting on hardware. See [`docs/build-plan.md`](docs/build-plan.md).
+**Status: family prototype.** The profile picker, PIN-gated management and
+60-second display standby are installed on the test Pi. See [`docs/kiosk.md`](docs/kiosk.md)
+and [`docs/build-plan.md`](docs/build-plan.md).
 
 ---
 
@@ -56,28 +56,27 @@ Three devices, not one — see [ADR 0007](docs/adr/0007-build-stages.md).
 
 | Stage | User | What it is |
 |---|---|---|
-| **1 — bench prototype** ← *current* | One adult, on a desk | Single profile, one destination in config, no parent gate. Get it booting into a board |
-| 2 — family device | 2–4 children under 13 | Profile picker, parent PIN, ChessKid default, play limits, proper enclosure |
+| 1 — bench prototype | One player, on a desk | Single-profile kiosk and display bring-up |
+| **2 — family prototype** ← *current* | A household sharing one device | Chess.com profiles and parent PIN. ChessKid, play limits and enclosure are later work |
 | 3 — commercial | — | Regulatory, licence hygiene, contract manufacture |
 
 Stage 1 is deliberately simpler than stage 2. **The fair-play and page-inspection
 boundaries are not staged** — they're cheap to hold from the start and expensive to
 retrofit.
 
-For the family device, **ChessKid.com is the default destination**: Chess.com requires
-users to be 13 or older, so a Chess.com profile sits behind the parent gate and an
-explicit acknowledgment. See [`docs/child-safety.md`](docs/child-safety.md).
+Each of the up to four players has a persistent browser profile. Sign in directly
+on Chess.com with the player's existing account. Manage the picker from **Parent
+controls**. See [`docs/kiosk.md`](docs/kiosk.md).
 
 ## Offline play
 
 A browser appliance with no network is a brick, so the device also plays offline: **two
 people on one screen**, or **against a deliberately beatable opponent**.
 
-That opponent is our own JavaScript, running inside the offline board page — **not** an
-engine binary, and not Stockfish. Three independent layers stop it running during an
-online game: online and offline share one content-browser process slot; Chromium
-managed policy is default-deny in both directions, so each mode's allowlist excludes
-the other's URLs; and `Conflicts=` between two systemd units.
+The computer opponent runs as JavaScript inside the offline board page. The picker
+waits for one browser to exit before launching the other. Managed Chromium policy
+restricts each browser to its own destination. The offline browser and board server
+run together in a loopback-only network namespace with a temporary browser profile.
 
 Difficulty is a depth cap, a wall-clock budget, and a tolerance in centipawns — not
 depth alone, because a shallow-but-perfect engine feels alien rather than weak. It is

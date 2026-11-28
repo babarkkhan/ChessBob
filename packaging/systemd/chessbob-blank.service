@@ -1,0 +1,8 @@
+[Unit]
+Description=ChessBob black idle screen
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+Environment=GI_TYPELIB_PATH=%h/.local/share/chessbob-kiosk/typelib
+ExecStart=/usr/bin/python3 %h/.local/share/chessbob-kiosk/blank-screen.py

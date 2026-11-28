@@ -18,22 +18,24 @@ import { resolveLevel } from '../engine/levels.js';
 const DRAW_ACCEPT_THRESHOLD = -150;
 
 self.addEventListener('message', (event) => {
-  const { type = 'move', fen, level, engineColour } = event.data;
+  const { type = 'move', fen, level, engineColour, gameVersion } = event.data;
 
   try {
     if (type === 'draw') {
       self.postMessage({
         type: 'draw-response',
+        gameVersion,
         accepted: judgeDrawOffer(fen, level, engineColour),
       });
       return;
     }
 
     const { move } = chooseMove(fen, { level });
-    self.postMessage({ ok: true, move });
+    self.postMessage({ ok: true, move, gameVersion });
   } catch (error) {
     self.postMessage({
       ok: false,
+      gameVersion,
       error: String(error && error.message ? error.message : error),
     });
   }

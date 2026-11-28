@@ -11,6 +11,7 @@
  */
 
 import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, sep, extname } from 'node:path';
@@ -18,6 +19,10 @@ import { dirname, join, resolve, sep, extname } from 'node:path';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.CHESSBOB_OFFLINE_PORT ?? 8137);
 const HOST = '127.0.0.1';
+const origin = `http://${HOST}:${PORT}`;
+const fromPicker = process.env.CHESSBOB_OFFLINE_DEVICE === '1';
+let browser;
+let exiting = false;
 
 const UI_ROOT = resolve(HERE, 'ui');
 const ENGINE_ROOT = resolve(HERE, 'engine');
@@ -66,7 +71,17 @@ function resolveRequest(pathname) {
 const server = createServer(async (req, res) => {
   let file = null;
   try {
-    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    const url = new URL(req.url, origin);
+    if (fromPicker && url.pathname === '/offline/exit' && req.method === 'POST'
+        && req.headers.origin === origin) {
+      res.writeHead(204).end(() => {
+        if (exiting) return;
+        exiting = true;
+        browser.kill();
+        setTimeout(() => browser.kill('SIGKILL'), 2000).unref();
+      });
+      return;
+    }
     file = resolveRequest(decodeURIComponent(url.pathname));
   } catch {
     file = null;
@@ -91,5 +106,15 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`ChessBob offline board: http://${HOST}:${PORT}/offline/`);
+  console.log(`ChessBob offline board: ${origin}/offline/`);
+  if (!fromPicker) return;
+  browser = spawn('/usr/bin/chromium', [
+    '--ozone-platform=wayland', '--kiosk', '--no-first-run', '--disable-background-networking',
+    '--user-data-dir=/tmp/chessbob-offline-profile', `--app=${origin}/offline/?picker=1`,
+  ], { stdio: 'inherit' });
+  browser.on('error', (error) => {
+    console.error(error);
+    process.exit(1);
+  });
+  browser.on('exit', (code) => process.exit(exiting || code === 0 ? 0 : 1));
 });

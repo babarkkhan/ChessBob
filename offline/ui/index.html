@@ -11,9 +11,9 @@
 <div id="app">
 
   <!-- ============================ SETUP ============================ -->
-  <section id="setup">
+  <section id="setup" aria-label="Offline game setup">
     <div class="setup-inner">
-      <h1>ChessBob</h1>
+      <h1>ChessBob <span class="mode-label">Offline</span></h1>
 
       <div class="field">
         <div class="label">Opponent</div>
@@ -38,6 +38,16 @@
         </div>
       </div>
 
+      <div class="field" id="field-clock" hidden>
+        <div class="label">Time per player</div>
+        <div class="row" id="time-row" role="group" aria-label="Time per player">
+          <button data-minutes="3" aria-pressed="false">3 min</button>
+          <button data-minutes="5" aria-pressed="true">5 min</button>
+          <button data-minutes="10" aria-pressed="false">10 min</button>
+          <button data-minutes="0" aria-pressed="false">Untimed</button>
+        </div>
+      </div>
+
       <div class="field">
         <div class="label">Layout</div>
         <div class="row" id="layout-row">
@@ -47,7 +57,10 @@
         <p class="hint">Turn the screen to match. You can switch during a game.</p>
       </div>
 
-      <button id="start" class="primary">Start game</button>
+      <div class="row">
+        <button id="picker-exit" hidden>Back to picker</button>
+        <button id="start" class="primary">Start game</button>
+      </div>
     </div>
   </section>
 
@@ -58,8 +71,17 @@
     <div id="panel">
       <div id="status-bar">
         <span id="turn-dot" aria-hidden="true"></span>
-        <span id="status">White to play</span>
+        <span id="status" role="status">White to play</span>
         <span id="substatus"></span>
+      </div>
+
+      <div id="clocks" hidden>
+        <div class="player-clock" id="white-clock">
+          <span>White</span><span role="timer" aria-label="White time remaining" id="white-time">5:00</span>
+        </div>
+        <div class="player-clock" id="black-clock">
+          <span>Black</span><span role="timer" aria-label="Black time remaining" id="black-time">5:00</span>
+        </div>
       </div>
 
       <div id="moves-wrap">
@@ -67,6 +89,7 @@
       </div>
 
       <div class="row">
+        <button id="pause-clock" hidden>Pause</button>
         <button id="undo">Take back</button>
         <button id="rotate" aria-label="Switch layout" title="Switch layout">⟲</button>
       </div>

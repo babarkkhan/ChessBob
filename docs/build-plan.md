@@ -1,8 +1,7 @@
-# Build plan — stage 1
+# Build plan — family prototype
 
-The single place to look for "what am I doing next". Stage 1 only: a desk prototype for
-one adult ([ADR 0007](adr/0007-build-stages.md)). The family device is stage 2 and its
-requirements are deferred, not forgotten.
+The Raspberry Pi bench prototype now supports household profiles, Chess.com, and
+local play. [ADR 0007](adr/0007-build-stages.md) describes the original build stages.
 
 Hardware bring-up steps live in [`getting-started.md`](getting-started.md). Test
 procedures live in [`test-plan.md`](test-plan.md).
@@ -15,27 +14,29 @@ procedures live in [`test-plan.md`](test-plan.md).
 |---|---|
 | Repo, ADRs, fair-play CI | ✅ done |
 | Display board identified | ✅ done — [findings](../hardware/display-A1-7inch-V13.md) |
-| Power topology | ⚠️ open — first measurement invalid (wrong PSU), retest pending |
+| Power topology | Owner confirmed the official 27 W supply works at maximum brightness. Current margin and the instrumented soak remain unrecorded |
 | Pi boots, panel + touch working | ✅ 1024×600 native, ILITEK touch detected, fan 2382 RPM |
-| Offline engine + tests | ✅ done — 19 tests, [`offline/`](../offline/README.md) |
-| Offline board UI | ✅ done — playable in a browser, verified end to end |
-| Parts ordered | ⬜ blocked on you |
-| Phase 0 bring-up | ⬜ blocked on parts |
-| Everything else | ⬜ blocked on Phase 0 |
+| Offline engine and clock | ✅ 22 tests passed; [Pi engine timings](../offline/README.md#baseline-measurements) |
+| Offline board UI | ✅ Tested fullscreen at 1024×600 on the Pi with automated touch events in both layouts |
+| Touch-only use | Owner confirmed a single physical tap wakes the screen without a blue flash. Verify signed-in play and account recovery touch-only |
+| Online kiosk and idle timer | Installed on the Pi. HDMI standby at 60 seconds, optional player PINs, and browser crash recovery checked |
+| Offline picker flow | Installed and verified on the Pi. Starts with two players and landscape selected. Exit returns to the picker |
 
-**The critical path runs through hardware.** Software that can be written without the Pi
-is being written first, deliberately, because the parts have not arrived.
+The next bench pass is an end-to-end session with two eligible Chess.com accounts,
+including touch sign-in, reboot and session persistence, plus a clean install on a
+spare image.
 
 ---
 
-## Track A — hardware (blocked on parts)
+## Track A — hardware validation
 
 Full procedure in [`getting-started.md`](getting-started.md). Two blocking gates:
 
-**A1. Power measurement — retest required.** The 2026-08-29 run was taken on an old
+**A1. Power measurement — record margin and soak.** The 2026-08-29 run was taken on an old
 microUSB Pi supply via a passive adapter, not the official 27 W PSU, so it measured the
-supply rather than the display and its conclusion was withdrawn. Refit the 27 W PSU,
-confirm via `dmesg` that the Pi negotiated 5 A, then re-measure.
+supply rather than the display and its conclusion was withdrawn. The owner now reports
+that maximum brightness works with the official 27 W unit. Record current and the
+soak result on that configuration.
 [ADR 0006](adr/0006-power-topology-pi5.md).
 
 **A2. On-screen keyboard.** Squeekboard renders below fullscreen Chromium on labwc. Five
@@ -45,8 +46,8 @@ anything on an enclosure.
 Then: display/touch validation, the `ddcutil` backlight test, a two-hour soak, and 20
 boot cycles.
 
-**Also run on the Pi:** `node offline/bench.mjs`. The engine's difficulty levels are
-tuned against a wall-clock budget and have only been measured on a desktop.
+The offline engine was benchmarked on the Pi. See
+[the measured timings](../offline/README.md#baseline-measurements).
 
 ---
 
@@ -65,35 +66,30 @@ licence.
 
 Verified end to end in a browser, not just unit-tested.
 
-**Still open:** a clock (not yet built), and the board has only been seen at 1024×600 in
-a desktop browser — it needs checking on the actual panel, where touch accuracy and
-viewing angle may change the sizing.
+Two-player setup now offers 3, 5, or 10 minutes per player and untimed play. The Pi
+bench checked time expiry, pause/resume, move and takeback clock transitions, and
+landscape and portrait hit targets. The board stayed 584×584 pixels. The bench used
+automated touch events and captures of the actual HDMI output. Finger reach and
+viewing angle can be assessed during an in-person play session.
 
-### B2. Local device API + supervisor skeleton
+### B2. Browser handoff
 
-- Loopback bind, per-boot token, `Origin` validation, POST-only state changes, every
-  action allowlisted
-- State machine per [`architecture.md`](architecture.md), including `OFFLINE_PLAY`
-- `apply-policy <mode>` and `launch-content-browser <mode>` — the two scripts the
-  systemd units call
-- The precondition that **refuses to go online while an offline browser exists**
-
-Depends on B1 only loosely. The browser-launch specifics may change based on the OSK
-spike (A2), so build the shape and leave the flags configurable.
+The Python picker gates online and offline launches on browser process and
+compositor state. The offline board uses a private loopback network and a
+same-origin POST to close its browser. The Pi checks covered an existing
+online window, cancellation, offline startup, exit, and crash recovery.
 
 ### B3. Launcher shell
 
-Stage 1 is single-profile with no parent gate, so this is small: Play online, Play
-offline, Wi-Fi status, restart browser, version, shutdown. Recovery screens matter more
-than the home screen.
-
-`RECOVERY_OFFLINE` should offer **Play offline** rather than apologising — that is the
-whole point of having built B1.
+The family picker supports up to four separately stored Chess.com sessions,
+PIN-gated management, and optional player PINs. The touchscreen can open Wi-Fi
+controls, recover after a crash, and launch the isolated offline board. See
+[the kiosk guide](kiosk.md).
 
 ### B4. Provisioning
 
-Reproducible from the repo, no secrets, no undocumented manual steps. Reads
-`config.local.json`; `config.example.json` is the tracked template.
+The [kiosk installer](kiosk.md#install) packages the picker, offline assets,
+Chromium policy, and user services. Test it on a fresh Raspberry Pi OS image.
 
 ---
 
@@ -101,13 +97,12 @@ Reproducible from the repo, no secrets, no undocumented manual steps. Reads
 
 | Not doing | Why |
 |---|---|
-| Profile picker, parent PIN, per-profile isolation | Stage 2 — [ADR 0007](adr/0007-build-stages.md) |
-| ChessKid default / under-13 acknowledgment flow | Stage 2 |
+| ChessKid and per-player time limits | Later. The installed picker uses existing Chess.com accounts |
 | Signed updates, A/B images, full hardening | Phase 3, and stage 2 for the strict parts |
 | Enclosure | Blocked on A1. A **back panel** is worth doing sooner — the PCB is bare |
 | NVMe | Only if Phase 3 boot measurements demand it |
 | PubAPI client | No feature needs it |
-| Partner application | Drafted, on hold at your request |
+| Partner application | [Draft](partner/application-draft.md) for review. Outreach is pending |
 
 ---
 

@@ -1,8 +1,8 @@
 # ADR 0006 — Power topology for Pi 5 + 7" display
 
-- **Status:** **Open. The 2026-08-29 measurement was INVALID** — taken on the wrong
-  power supply — and is retained only as a record of what not to do. The primary
-  topology has not yet been fairly tested.
+- **Status:** Working at maximum brightness with the official 27 W PSU, per the
+  owner on 2026-11-28. Display-branch current margin and the instrumented soak
+  remain open. The 2026-08-29 measurements used the wrong supply.
 - **Date:** 2026-08-28
 - **Updated:** 2026-08-29 with bench measurements from the actual hardware
 - See also [`hardware/display-A1-7inch-V13.md`](../../hardware/display-A1-7inch-V13.md)

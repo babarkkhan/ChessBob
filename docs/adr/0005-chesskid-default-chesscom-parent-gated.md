@@ -4,6 +4,11 @@
 - **Date:** 2026-08-28
 - **Staged:** deferred to stage 2 by [ADR 0007](0007-build-stages.md). The bench prototype has one adult user and one destination set in config; this ADR describes the family device.
 
+**2026-11-28 scope update:** the next build uses the player's existing Chess.com
+account through the website. Household profile switching is installed, and ChessKid
+integration is deferred. The following family design is historical. Account
+eligibility and consent remain with Chess.com and the guardian.
+
 ## Context
 
 Every intended user of this device is **under 13**.

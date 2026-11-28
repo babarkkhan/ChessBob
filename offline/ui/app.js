@@ -16,6 +16,7 @@
 import { Chess } from '../vendor/chess.js';
 import { LEVELS, DEFAULT_LEVEL } from '../engine/levels.js';
 import { pieceSvg, PIECE_NAME } from './pieces.js';
+import { ChessClock, formatClock } from './clock.js';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
@@ -30,6 +31,7 @@ const els = {
   draw: el('draw'),
   resign: el('resign'),
   exit: el('exit'),
+  pickerExit: el('picker-exit'),
   start: el('start'),
   opponentRow: el('opponent-row'),
   levelRow: el('level-row'),
@@ -38,6 +40,14 @@ const els = {
   layoutRow: el('layout-row'),
   fieldLevel: el('field-level'),
   fieldSide: el('field-side'),
+  fieldClock: el('field-clock'),
+  timeRow: el('time-row'),
+  clocks: el('clocks'),
+  whiteClock: el('white-clock'),
+  blackClock: el('black-clock'),
+  whiteTime: el('white-time'),
+  blackTime: el('black-time'),
+  pauseClock: el('pause-clock'),
   promo: el('promo'),
   promoChoices: el('promo-choices'),
   confirm: el('confirm'),
@@ -47,12 +57,17 @@ const els = {
 };
 
 const game = new Chess();
+const fromPicker = new URLSearchParams(location.search).get('picker') === '1';
+let clock = null;
+const preferredLayout = { engine: 'landscape', two: 'landscape' };
+let gameVersion = 0;
 
 const settings = {
-  opponent: 'engine', // 'engine' | 'two'
+  opponent: fromPicker ? 'two' : 'engine',
   level: DEFAULT_LEVEL,
   side: 'w', // 'w' | 'b' | 'random'
-  layout: 'landscape', // 'landscape' | 'portrait'
+  layout: fromPicker ? preferredLayout.two : preferredLayout.engine,
+  minutes: 5,
 };
 
 const state = {
@@ -62,7 +77,7 @@ const state = {
   lastMove: null,
   thinking: false,
   pendingPromotion: null,
-  over: null, // set once the game ends by resignation or agreement
+  over: null, // set for game results handled outside the rules library
   confirmAction: null,
 };
 
@@ -74,6 +89,7 @@ const worker = new Worker(new URL('./engine-worker.js', import.meta.url), {
 
 worker.addEventListener('message', (event) => {
   const data = event.data;
+  if (data.gameVersion !== gameVersion || state.over || document.body.dataset.screen !== 'game') return;
 
   if (data.type === 'draw-response') {
     if (data.accepted) endGame('½–½', 'Draw agreed');
@@ -101,7 +117,7 @@ function askEngine() {
 
   state.thinking = true;
   render();
-  worker.postMessage({ type: 'move', fen: game.fen(), level: settings.level });
+  worker.postMessage({ type: 'move', fen: game.fen(), level: settings.level, gameVersion });
 }
 
 /* ---------------------------------------------------------------------- rendering */
@@ -159,6 +175,8 @@ function render() {
   renderMoves();
 
   const finished = game.isGameOver() || Boolean(state.over);
+  if (finished && clock?.active) clock.stop();
+  renderClock();
   els.undo.disabled = state.thinking || finished || game.history().length === 0;
   els.draw.disabled = state.thinking || finished;
   els.resign.disabled = finished;
@@ -201,8 +219,40 @@ function renderStatus() {
     setSub('');
     return;
   }
+  if (clock?.read().paused) {
+    els.status.textContent = 'Clock paused';
+    setSub('Tap Resume to play');
+    return;
+  }
   els.status.textContent = `${game.turn() === 'w' ? 'White' : 'Black'} to play`;
   setSub(game.inCheck() ? 'Check!' : '', game.inCheck());
+}
+
+function renderClock() {
+  if (!clock) return;
+  const time = clock.read();
+  for (const [colour, display, tile] of [
+    ['w', els.whiteTime, els.whiteClock], ['b', els.blackTime, els.blackClock],
+  ]) {
+    const label = formatClock(time[colour]);
+    if (display.textContent !== label) display.textContent = label;
+    tile.classList.toggle('running', time.active === colour && !time.paused);
+    tile.classList.toggle('low', time[colour] < 30_000);
+  }
+  els.pauseClock.disabled = !time.active;
+  els.pauseClock.textContent = time.paused ? 'Resume' : 'Pause';
+}
+
+function finishOnFlag(at) {
+  if (!clock?.active) return false;
+  const time = clock.read(at);
+  if (time[time.active] > 0) return false;
+  const winner = time.active === 'w' ? 'b' : 'w';
+  const hasMatingPiece = game.board().flat().some((piece) => piece?.color === winner && piece.type !== 'k');
+  const loserName = time.active === 'w' ? 'White' : 'Black';
+  if (hasMatingPiece) endGame(winner === 'w' ? 'White wins' : 'Black wins', `${loserName} ran out of time`);
+  else endGame('Draw', `${loserName} ran out of time; the opponent has only a king`);
+  return true;
 }
 
 function setSub(text, alert = false) {
@@ -234,6 +284,7 @@ function renderMoves() {
 
 function humanMayMove() {
   if (game.isGameOver() || state.over || state.thinking || state.pendingPromotion) return false;
+  if (finishOnFlag() || clock?.read().paused) return false;
   if (settings.opponent === 'two') return true;
   return game.turn() !== state.engineColour;
 }
@@ -270,9 +321,13 @@ function onSquare(name) {
 }
 
 function commitMove(move) {
+  const at = performance.now();
+  if (finishOnFlag(at) || clock?.read(at).paused) return;
   const played = game.move(move);
   if (!played) return; // defensive: chess.js is the authority on legality
   state.lastMove = { from: played.from, to: played.to };
+  clock?.switchTo(game.turn(), at);
+  if (clock && game.isGameOver()) clock.stop(at);
   clearSelection();
   render();
   askEngine();
@@ -305,6 +360,9 @@ function closePromotion() {
 
 function endGame(result, reason) {
   state.over = { result, reason };
+  if (clock?.active) clock.stop();
+  closePromotion();
+  closeConfirm();
   clearSelection();
   render();
 }
@@ -336,6 +394,7 @@ function offerDraw() {
     fen: game.fen(),
     level: settings.level,
     engineColour: state.engineColour,
+    gameVersion,
   });
 }
 
@@ -373,19 +432,33 @@ function renderSetup() {
   pressGroup(els.opponentRow, 'opponent', settings.opponent);
   pressGroup(els.sideRow, 'side', settings.side);
   pressGroup(els.layoutRow, 'layout', settings.layout);
+  pressGroup(els.timeRow, 'minutes', settings.minutes);
   renderLevels();
   const vsEngine = settings.opponent === 'engine';
   els.fieldLevel.style.display = vsEngine ? '' : 'none';
   els.fieldSide.style.display = vsEngine ? '' : 'none';
+  els.fieldClock.hidden = vsEngine;
 }
 
 function applyLayout() {
   document.body.dataset.layout = settings.layout;
   pressGroup(els.layoutRow, 'layout', settings.layout);
+  const stackClocks = clock && settings.layout === 'portrait';
+  if (stackClocks) {
+    els.board.before(els.blackClock);
+    els.board.after(els.whiteClock);
+  } else {
+    els.clocks.append(els.whiteClock, els.blackClock);
+  }
+  els.clocks.hidden = !clock || stackClocks;
+  els.pauseClock.hidden = !clock;
 }
 
 function startGame() {
   game.reset();
+  gameVersion++;
+  clock = settings.opponent === 'two' && settings.minutes > 0
+    ? new ChessClock(settings.minutes * 60_000) : null;
   state.lastMove = null;
   state.thinking = false;
   state.over = null;
@@ -397,6 +470,7 @@ function startGame() {
   state.engineColour = side === 'w' ? 'b' : 'w';
 
   document.body.dataset.screen = 'game';
+  applyLayout();
   render();
   askEngine();
 }
@@ -410,13 +484,14 @@ els.board.addEventListener('click', (e) => {
 
 els.promo.addEventListener('click', (e) => {
   const choice = e.target.closest('[data-promote]');
-  if (!choice) return;
+  if (!choice || !state.pendingPromotion || finishOnFlag()) return;
   const { from, to } = state.pendingPromotion;
   closePromotion();
   commitMove({ from, to, promotion: choice.dataset.promote });
 });
 
 els.confirmYes.addEventListener('click', () => {
+  if (finishOnFlag()) return;
   const action = state.confirmAction;
   closeConfirm();
   if (action) action();
@@ -427,6 +502,7 @@ els.opponentRow.addEventListener('click', (e) => {
   const b = e.target.closest('[data-opponent]');
   if (!b) return;
   settings.opponent = b.dataset.opponent;
+  settings.layout = preferredLayout[settings.opponent];
   renderSetup();
 });
 
@@ -448,20 +524,29 @@ els.layoutRow.addEventListener('click', (e) => {
   const b = e.target.closest('[data-layout]');
   if (!b) return;
   settings.layout = b.dataset.layout;
+  preferredLayout[settings.opponent] = settings.layout;
   applyLayout();
+});
+
+els.timeRow.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-minutes]');
+  if (!b) return;
+  settings.minutes = Number(b.dataset.minutes);
+  pressGroup(els.timeRow, 'minutes', settings.minutes);
 });
 
 // Mid-game layout switch, so the device can be turned without abandoning the game.
 els.rotate.addEventListener('click', () => {
   settings.layout = settings.layout === 'landscape' ? 'portrait' : 'landscape';
+  preferredLayout[settings.opponent] = settings.layout;
   applyLayout();
 });
 
 els.start.addEventListener('click', startGame);
 
 els.undo.addEventListener('click', () => {
-  if (state.thinking) return;
-  game.undo();
+  const at = performance.now();
+  if (state.thinking || state.over || finishOnFlag(at) || !game.undo()) return;
   // Against the engine take back the pair, so the human is on move again rather than
   // handing the engine a free extra move.
   if (
@@ -473,7 +558,16 @@ els.undo.addEventListener('click', () => {
   }
   const h = game.history({ verbose: true });
   state.lastMove = h.length ? { from: h.at(-1).from, to: h.at(-1).to } : null;
+  clock?.switchTo(game.turn(), at);
   state.over = null;
+  clearSelection();
+  render();
+});
+
+els.pauseClock.addEventListener('click', () => {
+  const at = performance.now();
+  if (!clock?.active || finishOnFlag(at)) return;
+  clock.togglePause(at);
   clearSelection();
   render();
 });
@@ -481,13 +575,41 @@ els.undo.addEventListener('click', () => {
 els.draw.addEventListener('click', offerDraw);
 els.resign.addEventListener('click', resign);
 
+async function returnToPicker(button) {
+  button.disabled = true;
+  try {
+    const response = await fetch('/offline/exit', { method: 'POST' });
+    if (response.status !== 204) throw new Error('The picker did not accept the exit.');
+  } catch {
+    button.textContent = 'Retry exit';
+    button.disabled = false;
+  }
+}
+
+els.pickerExit.hidden = !fromPicker;
+els.pickerExit.addEventListener('click', () => returnToPicker(els.pickerExit));
 els.exit.addEventListener('click', () => {
+  if (fromPicker) {
+    if (state.over || game.isGameOver()) {
+      returnToPicker(els.exit);
+    } else {
+      askConfirm('Exit to the picker? This game will be lost.', () => returnToPicker(els.exit));
+    }
+    return;
+  }
   askConfirm('Exit to the menu? This game will be lost.', () => {
+    gameVersion++;
+    clock = null;
     document.body.dataset.screen = 'setup';
+    applyLayout();
     renderSetup();
   });
 });
 
+setInterval(() => {
+  if (clock?.active && !finishOnFlag()) renderClock();
+}, 100);
+
 renderSetup();
-applyLayout();
+if (!fromPicker) applyLayout();
 render();

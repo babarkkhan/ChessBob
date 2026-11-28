@@ -1,0 +1,10 @@
+[Unit]
+Description=ChessBob play picker and touch controls
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/chessbob-kiosk/kiosk.py
+UMask=0077
+KillMode=control-group
+TimeoutStopSec=8s

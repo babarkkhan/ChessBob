@@ -8,7 +8,7 @@ and the fair-play collision) and [ADR 0009](../docs/adr/0009-offline-engine-desi
 
 ```bash
 npm --prefix offline install    # dev only -- the device needs no npm
-npm --prefix offline test       # 19 tests (needs Node 22+; the device never runs these)
+npm --prefix offline test       # 22 tests (needs Node 22+; the device never runs these)
 node offline/serve.mjs          # then open http://127.0.0.1:8137/offline/
 node offline/bench.mjs          # response times -- run this on the Pi
 ```
@@ -39,8 +39,13 @@ is, the notation, and the ways out. Once a game starts the setup controls are go
 | Difficulty 1–5 with rough Elo bands | Move list in algebraic notation |
 | Play as White / Black / Random | Take back, Draw, Resign, Exit |
 | Landscape / Portrait | Layout toggle (⟲), switchable mid-game |
+| 3, 5, or 10 minutes per player, or untimed | White and Black clocks, active-side highlight, Pause/Resume |
 
 Playing as Black flips the board, because a player expects their own men nearest them.
+
+The clock is available in two-player games and defaults to five minutes per side.
+White's timer starts when the game starts. Legal moves switch clocks, pause freezes
+both, and a takeback keeps the time already spent. An expired clock ends the game.
 
 Verified end to end in a browser at 1024×600: engine opening as White, a real touch
 move in portrait, check and checkmate, promotion, take-back, and the confirm dialog.
@@ -71,6 +76,7 @@ It cannot run during an online game, for three independent reasons:
 | `engine/index.js` | Public API — `chooseMove(fen, {level, rng})` |
 | `ui/index.html` | The board page, laid out for 1024×600 |
 | `ui/app.js` | Rendering, tap-to-move, game flow |
+| `ui/clock.js` | Monotonic two-player clock and display formatting |
 | `ui/pieces.js` | Piece artwork, drawn for this project |
 | `ui/engine-worker.js` | Runs the engine off the main thread |
 | `ui/pieces-preview.html` | Dev page for judging the pieces at size |
@@ -113,6 +119,12 @@ judges itself more than ~1.5 pawns worse off. A Draw button that always worked w
 a lie.
 
 ## Portrait
+
+Games start in landscape by default. In a timed portrait game, Black's clock
+sits above the board and White's below it. Choose the layout during setup or
+use ⟲ during a game.
+On the Pi, **Play Offline** on the picker preselects two players and landscape.
+In that session, **Exit** returns to the picker after confirmation.
 
 Portrait rotates the **whole UI 90° inside the same 1024×600 viewport**, so you turn the
 physical screen. That needs no compositor change, no root, and can be toggled mid-game —
@@ -181,6 +193,21 @@ wall-clock budget gives the same code a sensible answer on both — it just reac
 shallower depth on slower hardware.
 
 ## Baseline measurements
+
+Pi 5, Node 20 arm64. Worst of three runs per position on 2026-11-28:
+
+| Level | Opening | Middlegame | Endgame |
+|---|---:|---:|---:|
+| 1 | 38 ms | 85 ms | 10 ms |
+| 2 | 110 ms | 542 ms | 31 ms |
+| 3 | 562 ms | 1,539 ms | 147 ms |
+| 4 | 1,250 ms | 1,543 ms | 534 ms |
+| 5 | 2,377 ms | 2,252 ms | 512 ms |
+
+In fullscreen Chromium on the same Pi, one opening move per level took 122, 191,
+433, 1,344, and 1,966 ms from the Start tap to updated notation, including test
+polling. In the Node middlegame sample, levels 2–5 each reported completed depth 2.
+These numbers measure responsiveness. They leave the strength ratings uncalibrated.
 
 Desktop, Node 24 — **worst case per level, not the Pi**:
 

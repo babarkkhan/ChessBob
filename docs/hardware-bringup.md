@@ -70,10 +70,10 @@ On a supply the Pi cannot negotiate 5 A from, the USB-A budget is 600 mA rather 
 1.6 A, and the ~15 W total demand at 95% brightness exceeded the 12.5 W supply outright.
 The sag from 5.06 V to 4.8 V is substantially the adapter and cable.
 
-**Retest on the official 27 W PSU before concluding anything.**
-
-**Do not run the soak until the hub is fitted.** A soak at 50% brightness proves
-nothing about the shipping configuration.
+**2026-11-28 owner update:** the official 27 W Pi supply is fitted and the panel works
+at maximum brightness. Peak display current, `get_throttled`, and an instrumented
+soak have yet to be recorded with this supply. Run the soak on the working topology.
+Add a powered hub only if measurement or stability shows it is needed.
 
 ### Soak
 
@@ -123,15 +123,16 @@ achievable with the default stack. This spike decides how we get there.
 
 Using **touch only**, with no hardware keyboard attached:
 
-- [ ] Open a real ChessKid login page in fullscreen Chromium
-- [ ] Focus the username field — keyboard appears **above** the browser
+- [ ] Open Chess.com's login page in the installed kiosk's maximized Chromium app window
+- [ ] Focus the username field and confirm the keyboard and input remain visible
 - [ ] Type a full username
 - [ ] Type a password containing an uppercase letter, a digit, and a symbol
 - [ ] Submit and reach a signed-in state
-- [ ] Repeat on Chess.com's login, including a 2FA code field
+- [ ] Complete two-factor authentication if Chess.com requests it
 - [ ] Keyboard dismisses cleanly and the board is fully visible afterwards
 
-📷 Photograph or record the successful sign-in. This is the phase evidence.
+Record success in the test log without capturing credentials, two-factor codes,
+or identifiable account details.
 
 **If all five approaches fail:** stop. Do not proceed to Phase 1. Re-plan the input
 approach — a small hardware keyboard in the box, or a companion-phone sign-in, are
@@ -169,6 +170,15 @@ Load ChessKid and Chess.com at native resolution with no browser chrome:
 Try portrait as an experiment. Keep it only if the board is genuinely larger **and**
 the responsive layout, cable routing, and enclosure all remain better.
 
+### Offline board bench (2026-11-28)
+
+HDMI-A-1 reported 1024×600 at 59.82 Hz. Fullscreen Chromium rendered a 584×584
+board and both clocks and their controls fit at native scale in landscape and
+portrait. Automated touch events passed moves, pause/resume, takeback, rotation,
+and expiry. The benchmark stopped the Chess.com kiosk first and ran with a
+separate browser profile in a network namespace with only loopback. See the
+[engine timings](../offline/README.md#baseline-measurements).
+
 ---
 
 ## 0.5 Boot and shutdown cycles
@@ -195,4 +205,5 @@ time is revisited in Phase 3, with NVMe held in reserve.
 - [ ] **An on-screen keyboard completes a real sign-in, touch only** — with evidence
 - [ ] Touch mapped correctly after reboot
 - [ ] 20 clean boot/shutdown cycles
-- [ ] Board renders ≥ 480 px square on at least ChessKid at native resolution
+- [ ] Chess.com board renders ≥ 480 px square at native resolution
+- [ ] After 60 seconds idle the display enters standby without a blue flash, and a touch returns to the same browser session

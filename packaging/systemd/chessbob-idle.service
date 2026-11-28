@@ -1,0 +1,12 @@
+[Unit]
+Description=ChessBob inactivity display standby
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=IDLE_SECONDS=60
+Environment="IDLE_COMMAND=/usr/bin/wlopm --off HDMI-A-1"
+Environment="WAKE_COMMAND=/usr/bin/wlopm --on HDMI-A-1"
+EnvironmentFile=-%h/.local/share/chessbob-kiosk/idle.conf
+ExecStart=/usr/bin/swayidle -w timeout ${IDLE_SECONDS} "${IDLE_COMMAND}; /usr/bin/systemctl --user kill --kill-whom=main --signal=SIGUSR1 chessbob-kiosk.service" resume ${WAKE_COMMAND}
+ExecStopPost=-/bin/sh -c ${WAKE_COMMAND}
